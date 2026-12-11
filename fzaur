@@ -62,9 +62,10 @@ subcmd_search() {
   local url_info='https://aur.archlinux.org/rpc/v5/info?arg[]='
   local jq_package_info='.results[]'
 
-  local cmd_search="curl -sL '${url_search}{q}' | jq -r '$jq_package_listing'"
+  # fzf already quotes {q} and {1}, so they must stay outside our own quotes
+  local cmd_search="curl -sL '${url_search}'{q} | jq -r '$jq_package_listing'"
   mapfile -t choices < <(fzf -m --phony --query="$q" \
-    --preview="curl -sL '${url_info}{1}' | jq -C '$jq_package_info'" \
+    --preview="curl -sL '${url_info}'{1} | jq -C '$jq_package_info'" \
     --bind=change:"reload(${cmd_search})" \
     --bind=start:"reload(${cmd_search})" | awk '{print $1}')
 
@@ -93,7 +94,11 @@ clone_package() {
     git clone "$url" || die 'failed to clone package'
     cd "$pkg" 2> /dev/null || die 'failed to clone package'
   fi
-  $EDITOR $PWD/PKGBUILD
+  # never fall through to executing the untrusted PKGBUILD when $EDITOR is unset
+  local editor="${EDITOR:-${VISUAL:-vi}}"
+  has -v "$editor" || die 'set $EDITOR to review the PKGBUILD before building'
+  # $editor is left unquoted on purpose so values like "code -w" still work
+  $editor "$PWD/PKGBUILD" || die 'editor exited with an error, aborting'
   read -r -n 1 -p "press y to run ${c_green}makepkg -si${c_reset} or any other key to abort: "
   [[ $REPLY != y ]] && exit 1
   makepkg -si

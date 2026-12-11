@@ -183,15 +183,18 @@ split_patch() {
   mapfile -d $'\0' -t patches < <(
     perl -pwe 's/^(\e\[[0-9;]*m)*(?=@@)/\0/m' <<<"$incomingpatch"
   )
+  # pass the patch header through the environment instead of splicing it into
+  # the command string: it contains file names, which may contain quotes
+  export FZGIT_PATCH_HEADER="${patches[0]}"
   bat --color=always --plain <<<"$incomingpatch" |
     perl -pwe 's/(\e\[[0-9;]*m)*(?=@@)/\0/m' |
-    fzf \
+    SHELL=bash fzf \
       --header-lines=1 \
       --disabled \
       --multi \
       --read0 \
-      --bind="enter:execute(printf -v diff '%s' '${patches[0]}' {+}; git apply --cached <<< \$diff)+abort" \
-      --preview="printf -v diff '%s' '${patches[0]}' {+}; git apply --stat <<< \$diff; bat --color=always --plain <<< \"\$diff\""
+      --bind='enter:execute(printf -v diff "%s" "$FZGIT_PATCH_HEADER" {+}; git apply --cached <<< "$diff")+abort' \
+      --preview='printf -v diff "%s" "$FZGIT_PATCH_HEADER" {+}; git apply --stat <<< "$diff"; bat --color=always --plain <<< "$diff"'
 }
 
 helptext[log]='Show commit history'
